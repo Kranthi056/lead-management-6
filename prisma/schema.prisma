@@ -1,0 +1,810 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Lead {
+  id              String               @id
+  token           String?              @unique
+  name            String
+  phone           String               @default("")
+  email           String               @default("")
+  workEmail       String               @default("")
+  institute       String               @default("")
+  designation     String               @default("")
+  city            String               @default("")
+  state           String               @default("")
+  source          String               @default("")
+  campaign        String               @default("")
+  product         String               @default("")
+  owner           String               @default("")
+  status          String               @default("New")
+  enquiryDate     String               @default("")
+  nextFollowUp    String               @default("")
+  value           String               @default("")
+  enquiry         String               @default("")
+  customFieldsJson String              @default("{}")
+  version         Int                  @default(1)
+  lastContact     String               @default("")
+  approvalStatus  String               @default("approved") // pending_review | approved | rejected
+  reviewedById    String?
+  reviewedAt      DateTime?
+  reviewNote      String               @default("")
+  isArchived      Boolean              @default(false)
+  archivedAt      DateTime?
+  archivedReason  String               @default("")
+  wonAt           DateTime?
+  wonByUserId     String?
+  wonByName       String               @default("")
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+  ownerId         String?
+  ownerMember     TeamMember?          @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  institutionId   String?
+  institutionRef  Institution?         @relation(fields: [institutionId], references: [id], onDelete: SetNull)
+  campaignId      String?
+  campaignRef     Campaign?            @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  productId       String?
+  productRef      Product?             @relation(fields: [productId], references: [id], onDelete: SetNull)
+  activities      Activity[]
+  sheetReferences LeadSheetReference[]
+  allocations     LeadAllocation[]
+  manualSheetRows ManualSheetRow[]
+  followUps       FollowUp[]
+  meetings        Meeting[]
+  visits          Visit[]
+
+  @@index([status])
+  @@index([owner])
+  @@index([source])
+  @@index([product])
+  @@index([productId])
+  @@index([enquiryDate])
+  @@index([nextFollowUp])
+  @@index([institutionId])
+  @@index([campaignId])
+  @@index([approvalStatus])
+  @@index([isArchived])
+  @@index([wonAt])
+}
+
+model Sheet {
+  id              String               @id @default(cuid())
+  sheetCode       String               @unique
+  name            String
+  createdById     String?
+  createdByUser   User?                @relation("UserCreatedSheets", fields: [createdById], references: [id], onDelete: SetNull)
+  createdByName    String               @default("")
+  creatorRole      String               @default("")
+  templateName     String               @default("")
+  templateVersion  String               @default("")
+  templateId       String?
+  templateRef      SheetTemplate?       @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  templateVersionId String?
+  templateVersionRef SheetTemplateVersion? @relation(fields: [templateVersionId], references: [id], onDelete: SetNull)
+  productId        String?
+  productRef       Product?             @relation(fields: [productId], references: [id], onDelete: SetNull)
+  originalFilename String               @default("")
+  fileStorageRef   String               @default("")
+  importStatus     String               @default("") // '' | processing | awaiting_confirmation | confirmed | allocation_pending | allocation_completed | import_failed | allocation_failed
+  uploadedAt       DateTime?
+  status           String               @default("draft") // draft | submitted | awaiting_review | correction_requested | under_review | approved | archived
+  previousStatus   String               @default("")
+  totalRows        Int                  @default(0)
+  validRows        Int                  @default(0)
+  invalidRows      Int                  @default(0)
+  submittedRows    Int                  @default(0)
+  correctedRows    Int                  @default(0)
+  description      String               @default("")
+  archivedAt       DateTime?
+  archivedById     String?
+  archivedReason   String               @default("")
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+  sheetType        String               @default("upload") // upload | manual
+  isDefault        Boolean              @default(false)
+  lastActiveRow    Int                  @default(0)
+  columnOrderJson  String               @default("[]")
+  hiddenColumnsJson String              @default("[]")
+  savedFiltersJson String               @default("{}")
+  assignedToId     String?
+  assignedToName   String               @default("")
+  assignedToRole   String               @default("")
+  assignedById     String?
+  assignedByName   String               @default("")
+  assignedAt       DateTime?
+  assignmentNote   String               @default("")
+  version          Int                  @default(1)
+  sheetReferences  LeadSheetReference[]
+  history          SheetHistoryEvent[]
+  assignments      SheetAssignment[]
+  importBatches    ImportBatch[]
+  allocations      LeadAllocation[]
+  manualRows       ManualSheetRow[]
+
+  @@index([status])
+  @@index([importStatus])
+  @@index([productId])
+  @@index([templateId])
+  @@index([templateVersionId])
+  @@index([uploadedAt])
+  @@index([creatorRole])
+  @@index([createdById])
+  @@index([assignedToId])
+  @@index([assignedToRole])
+  @@index([templateName])
+  @@index([createdAt])
+  @@index([updatedAt])
+}
+
+model SheetAssignment {
+  id                   String   @id @default(cuid())
+  sheetId              String
+  sheet                Sheet    @relation(fields: [sheetId], references: [id], onDelete: Cascade)
+  assignedToId         String
+  assignedToName       String   @default("")
+  assignedToRole       String   @default("")
+  assignedById         String?
+  assignedByName       String   @default("")
+  assignedByRole       String   @default("")
+  previousAssigneeName String   @default("")
+  note                 String   @default("")
+  assignedAt           DateTime @default(now())
+
+  @@index([sheetId])
+  @@index([assignedToId])
+  @@index([assignedToRole])
+  @@index([assignedAt])
+}
+
+model SheetHistoryEvent {
+  id          String   @id @default(cuid())
+  sheetId     String
+  sheet       Sheet    @relation(fields: [sheetId], references: [id], onDelete: Restrict)
+  event       String // sheet_created | draft_saved | submitted | review_started | correction_requested | resubmitted | approved | archived | status_changed
+  fromStatus  String   @default("")
+  toStatus    String   @default("")
+  actorUserId String?
+  actorName   String   @default("")
+  actorEmail  String   @default("")
+  actorRole   String   @default("")
+  note        String   @default("")
+  createdAt   DateTime @default(now())
+
+  @@index([sheetId])
+  @@index([event])
+  @@index([createdAt])
+}
+
+model LeadSheetReference {
+  id           String   @id @default(cuid())
+  leadId       String
+  lead         Lead     @relation(fields: [leadId], references: [id], onDelete: Restrict)
+  sheetId      String?
+  sheetRef     Sheet?       @relation(fields: [sheetId], references: [id], onDelete: Restrict)
+  batchId      String?
+  batchRef     ImportBatch? @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  sheetName    String
+  sheetRefId   String       @default("")
+  source       String       @default("")
+  importedById String?
+  importedAt   DateTime     @default(now())
+
+  @@unique([leadId, sheetName, sheetRefId])
+  @@index([leadId])
+  @@index([sheetId])
+  @@index([batchId])
+  @@index([sheetName])
+}
+
+model Activity {
+  id              String   @id @default(cuid())
+  activityCode    String?  @unique
+  leadId          String
+  lead            Lead     @relation(fields: [leadId], references: [id], onDelete: Restrict)
+  at              String
+  by              String   @default("")
+  ownerUserId     String?
+  actorRole       String   @default("")
+  updatedByUserId String?
+  updatedByName   String   @default("")
+  ch              String   @default("")
+  activityType    String   @default("")
+  oldValue        String   @default("")
+  newValue        String   @default("")
+  sourceSheetId   String?
+  sourceSheetName String   @default("")
+  productName     String   @default("")
+  campaignName    String   @default("")
+  st              String?
+  outcome         String   @default("")
+  nextActionDate  String   @default("")
+  text            String
+  followUpId      String?
+  sourceEventKey  String?  @unique
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @default(now()) @updatedAt
+
+  @@index([leadId])
+  @@index([at])
+  @@index([by])
+  @@index([ch])
+  @@index([activityType])
+  @@index([actorRole])
+  @@index([sourceSheetId])
+  @@index([ownerUserId])
+  @@index([followUpId])
+}
+
+model TeamMember {
+  id        String   @id
+  name      String   @unique
+  role      String   @default("Executive")
+  products  String   @default("")
+  active    Boolean  @default(true)
+  phone     String   @default("")
+  email     String   @default("")
+  joined    String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  leads     Lead[]
+}
+
+model Institution {
+  id              String   @id @default(cuid())
+  institutionCode String   @unique
+  name            String
+  nameKey         String   @unique
+  type            String   @default("")
+  contactName     String   @default("")
+  phone           String   @default("")
+  email           String   @default("")
+  address         String   @default("")
+  state           String   @default("")
+  district        String   @default("")
+  city            String   @default("")
+  status          String   @default("active") // active | inactive
+  createdById     String?
+  updatedById     String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  leads           Lead[]
+
+  @@index([status])
+  @@index([state])
+  @@index([city])
+}
+
+model Campaign {
+  id           String   @id @default(cuid())
+  campaignCode String?  @unique
+  name         String   @unique
+  type         String   @default("")
+  source       String   @default("")
+  description  String   @default("")
+  startDate    String   @default("")
+  endDate      String   @default("")
+  status       String   @default("active") // draft | active | paused | completed | archived
+  active       Boolean  @default(true)
+  createdById  String?
+  updatedById  String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @default(now()) @updatedAt
+  leads        Lead[]
+
+  @@index([status])
+  @@index([source])
+}
+
+model AppSettings {
+  id                String   @id @default("default")
+  followUpGapDays   Int      @default(3)
+  timezone          String   @default("Asia/Kolkata")
+  ownersJson        String
+  sourcesJson       String
+  productsJson      String
+  campaignsJson     String
+  cleaningRulesJson String   @default("[\"p:\",\"f:\",\"tel:\",\"mob:\",\"ph:\"]")
+  updatedAt         DateTime @updatedAt
+}
+
+// ============================================================
+// Phase 2B, 2C & 2D: Products, Import Batches & Lead Allocations
+// ============================================================
+
+model Product {
+  id          String        @id @default(cuid())
+  productCode String        @unique
+  name        String        @unique
+  nameKey     String        @unique
+  description String        @default("")
+  active      Boolean       @default(true)
+  createdById String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  sheets      Sheet[]
+  leads       Lead[]
+  batches     ImportBatch[]
+  templates   SheetTemplate[]
+
+  @@index([active])
+}
+
+model ImportBatch {
+  id                  String               @id @default(cuid())
+  batchCode           String               @unique
+  sheetId             String
+  sheet               Sheet                @relation(fields: [sheetId], references: [id], onDelete: Restrict)
+  productId           String
+  product             Product              @relation(fields: [productId], references: [id], onDelete: Restrict)
+  templateId          String?
+  templateVersionId   String?
+  templateName        String               @default("")
+  templateVersion     String               @default("")
+  originalFilename    String
+  fileStorageRef      String
+  fileMimeType        String               @default("")
+  fileSizeBytes       Int                  @default(0)
+  headerRowIndex      Int                  @default(0)
+  sheetTabName        String               @default("")
+  status              String               @default("awaiting_confirmation") // processing | awaiting_confirmation | confirmed | allocation_pending | allocation_completed | import_failed | allocation_failed
+  uploadedById        String
+  uploadedByName      String               @default("")
+  uploadedByRole      String               @default("")
+  confirmedById       String?
+  confirmedByName     String               @default("")
+  confirmedAt         DateTime?
+  idempotencyKey      String?              @unique
+  totalRows           Int                  @default(0)
+  validRows           Int                  @default(0)
+  invalidRows         Int                  @default(0)
+  newCount            Int                  @default(0)
+  existingCount       Int                  @default(0)
+  possibleDupCount    Int                  @default(0)
+  inFileDupCount      Int                  @default(0)
+  cleanedCellsCount   Int                  @default(0)
+  errorMessage        String               @default("")
+  detectedColumnsJson String               @default("[]")
+  columnMappingJson   String               @default("{}")
+  unknownColumnsJson  String               @default("[]")
+  cleaningConfigJson  String               @default("[]")
+  cleaningSummaryJson String               @default("[]")
+  warningsJson        String               @default("[]")
+  previewRowsJson     String               @default("[]")
+  confirmResultJson   String               @default("{}")
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  allocations         LeadAllocation[]
+  sheetReferences     LeadSheetReference[]
+
+  @@index([sheetId])
+  @@index([productId])
+  @@index([status])
+  @@index([uploadedById])
+  @@index([createdAt])
+}
+
+model LeadAllocation {
+  id             String       @id @default(cuid())
+  leadId         String
+  lead           Lead         @relation(fields: [leadId], references: [id], onDelete: Restrict)
+  sheetId        String?
+  sheet          Sheet?       @relation(fields: [sheetId], references: [id], onDelete: SetNull)
+  batchId        String?
+  batch          ImportBatch? @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  productId      String?
+  productName    String       @default("")
+  campaignId     String?
+  assignedToId   String?
+  assignedToName String
+  assignedToRole String       @default("")
+  assignedById   String
+  assignedByName String       @default("")
+  assignedByRole String       @default("")
+  previousOwner  String       @default("")
+  allocationMode String       @default("manual") // manual | single | round_robin | custom_counts
+  status         String       @default("active") // active | reassigned | failed
+  note           String       @default("")
+  assignedAt     DateTime     @default(now())
+
+  @@index([leadId])
+  @@index([sheetId])
+  @@index([batchId])
+  @@index([productId])
+  @@index([assignedToId])
+  @@index([assignedToName])
+  @@index([assignedToRole])
+  @@index([status])
+  @@index([assignedAt])
+}
+
+// ============================================================
+// Phase 1A + 1D: Auth, Invitations, Sessions & Common Audit Log
+// ============================================================
+
+model SystemLock {
+  key       String   @id
+  createdAt DateTime @default(now())
+}
+
+model User {
+  id                  String               @id @default(cuid())
+  userCode            String               @unique
+  name                String
+  email               String               @unique
+  phone               String               @default("")
+  role                String // super_admin | director | marketing_manager | seo_manager | executive
+  passwordHash        String?
+  status              String               @default("pending_invitation") // pending_invitation | active | inactive | deactivated
+  emailVerified       Boolean              @default(false)
+  lastLoginAt         DateTime?
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  sessions            Session[]
+  invitationTokens    InvitationToken[]    @relation("UserInvitations")
+  createdInvitations  InvitationToken[]    @relation("CreatedInvitations")
+  passwordResetTokens PasswordResetToken[] @relation("UserResets")
+  requestedResets     PasswordResetToken[] @relation("RequestedResets")
+  auditLogsAuthored   AuthAuditLog[]       @relation("AuditActor")
+  auditLogsTargeted   AuthAuditLog[]       @relation("AuditTarget")
+  createdSheets       Sheet[]              @relation("UserCreatedSheets")
+  workspaceState      UserWorkspaceState?
+
+  @@index([role])
+  @@index([status])
+  @@index([email])
+}
+
+model Session {
+  id         String   @id @default(cuid())
+  tokenHash  String   @unique
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rememberMe Boolean  @default(false)
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+  ipAddress  String   @default("")
+  userAgent  String   @default("")
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model InvitationToken {
+  id             String    @id @default(cuid())
+  tokenHash      String    @unique
+  userId         String
+  user           User      @relation("UserInvitations", fields: [userId], references: [id], onDelete: Cascade)
+  createdById    String?
+  createdBy      User?     @relation("CreatedInvitations", fields: [createdById], references: [id], onDelete: SetNull)
+  expiresAt      DateTime
+  usedAt         DateTime?
+  revokedAt      DateTime?
+  deliveryStatus String    @default("pending") // sent | not_configured | failed
+  deliveryNote   String    @default("")
+  createdAt      DateTime  @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model PasswordResetToken {
+  id             String    @id @default(cuid())
+  tokenHash      String    @unique
+  userId         String
+  user           User      @relation("UserResets", fields: [userId], references: [id], onDelete: Cascade)
+  requestedById  String?
+  requestedBy    User?     @relation("RequestedResets", fields: [requestedById], references: [id], onDelete: SetNull)
+  expiresAt      DateTime
+  usedAt         DateTime?
+  revokedAt      DateTime?
+  deliveryStatus String    @default("pending") // sent | not_configured | failed
+  deliveryNote   String    @default("")
+  createdAt      DateTime  @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model AuthAuditLog {
+  id                String   @id @default(cuid())
+  event             String
+  module            String   @default("auth")
+  recordId          String   @default("")
+  actorUserId       String?
+  actorUser         User?    @relation("AuditActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+  targetUserId      String?
+  targetUser        User?    @relation("AuditTarget", fields: [targetUserId], references: [id], onDelete: SetNull)
+  actorEmail        String   @default("")
+  targetEmail       String   @default("")
+  previousValueJson String?
+  newValueJson      String?
+  reason            String   @default("")
+  detailsJson       String   @default("{}")
+  ipAddress         String   @default("")
+  createdAt         DateTime @default(now())
+
+  @@index([event])
+  @@index([module])
+  @@index([recordId])
+  @@index([actorUserId])
+  @@index([targetUserId])
+  @@index([createdAt])
+}
+
+// ============================================================
+// Phase 2E: Template Management, Approval & Version Control
+// ============================================================
+
+model SheetTemplate {
+  id                  String                 @id @default(cuid())
+  templateCode        String                 @unique
+  name                String
+  description         String                 @default("")
+  productId           String?
+  productRef          Product?               @relation(fields: [productId], references: [id], onDelete: SetNull)
+  status              String                 @default("draft") // draft | pending_approval | approved | rejected | inactive
+  activeVersionId     String?
+  latestVersionNumber Int                    @default(1)
+  createdById         String?
+  createdByName       String                 @default("")
+  createdByRole       String                 @default("")
+  reviewedById        String?
+  reviewedByName      String                 @default("")
+  reviewedAt          DateTime?
+  reviewNote          String                 @default("")
+  createdAt           DateTime               @default(now())
+  updatedAt           DateTime               @updatedAt
+  versions            SheetTemplateVersion[]
+  sheets              Sheet[]
+
+  @@index([status])
+  @@index([productId])
+  @@index([createdAt])
+}
+
+model SheetTemplateVersion {
+  id                String        @id @default(cuid())
+  templateId        String
+  template          SheetTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  versionNumber     Int
+  versionLabel      String
+  changeSummary     String        @default("")
+  status            String        @default("draft") // draft | pending_approval | approved | rejected
+  fieldsJson        String        @default("[]")
+  previousVersionId String?
+  createdById       String?
+  createdByName     String        @default("")
+  reviewedById      String?
+  reviewedByName    String        @default("")
+  reviewedAt        DateTime?
+  reviewNote        String        @default("")
+  publishedAt       DateTime?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  sheets            Sheet[]
+
+  @@unique([templateId, versionNumber])
+  @@index([templateId])
+  @@index([status])
+}
+
+// ============================================================
+// Phase 2F: Dynamic All Leads Columns & User Ordering
+// ============================================================
+
+model LeadColumnConfig {
+  id                    String   @id @default(cuid())
+  fieldKey              String   @unique
+  displayName           String
+  dataType              String   @default("text") // text | tel | email | number | date | select | textarea
+  isCore                Boolean  @default(false)
+  isActive              Boolean  @default(true)
+  showInAllLeads        Boolean  @default(true)
+  isArchived            Boolean  @default(false)
+  sourceStatus          String   @default("manual") // core | manual | detected_pending | detected_approved
+  detectedFromSheetId   String?
+  detectedFromSheetName String   @default("")
+  detectedHeader        String   @default("")
+  defaultOrder          Int      @default(100)
+  optionsJson           String   @default("[]")
+  createdById           String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  @@index([isActive])
+  @@index([isArchived])
+  @@index([sourceStatus])
+  @@index([defaultOrder])
+}
+
+model UserColumnPreference {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  orderJson String   @default("[]")
+  updatedAt DateTime @updatedAt
+}
+
+// ============================================================
+// Phase 3B: Executive Manual Sheet Rows, Resume State & Field Requests
+// ============================================================
+
+model ManualSheetRow {
+  id              String   @id @default(cuid())
+  sheetId         String
+  sheet           Sheet    @relation(fields: [sheetId], references: [id], onDelete: Cascade)
+  rowIndex        Int
+  valuesJson      String   @default("{}")
+  rowStatus       String   @default("draft") // draft | valid | invalid | linked
+  validationError String   @default("")
+  leadId          String?
+  leadRef         Lead?    @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([sheetId, rowIndex])
+  @@index([leadId])
+}
+
+model UserWorkspaceState {
+  id                        String   @id @default(cuid())
+  userId                    String   @unique
+  user                      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lastManualSheetId         String?
+  lastManualRowIndex        Int      @default(0)
+  lastManualFiltersJson     String   @default("{}")
+  lastManualColumnOrderJson String   @default("[]")
+  updatedAt                 DateTime @updatedAt
+}
+
+model FieldChangeRequest {
+  id              String   @id @default(cuid())
+  requestedById   String
+  requestedByName String   @default("")
+  requestedByRole String   @default("")
+  sheetId         String?
+  templateId      String?
+  fieldLabel      String
+  suggestedType   String   @default("text")
+  reason          String   @default("")
+  status          String   @default("pending") // pending | approved | rejected
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([requestedById])
+  @@index([status])
+}
+
+// ============================================================
+// Phase 3C, 3D & 3E: Shared Follow-ups, Meetings & Visits
+// ============================================================
+
+model FollowUp {
+  id                String    @id @default(cuid())
+  followUpCode      String    @unique
+  leadId            String
+  lead              Lead      @relation(fields: [leadId], references: [id], onDelete: Restrict)
+  executiveUserId   String?
+  executiveName     String    @default("")
+  followUpDate      String
+  followUpTime      String    @default("")
+  method            String    @default("Call") // Call | WhatsApp | Email | Meeting | Demo | Visit | Other
+  remarks           String    @default("")
+  outcome           String    @default("")
+  status            String    @default("scheduled") // scheduled | completed | cancelled
+  nextFollowUpDate  String    @default("")
+  nextFollowUpTime  String    @default("")
+  completedAt       DateTime?
+  completedByUserId String?
+  completedByName   String    @default("")
+  createdByUserId   String?
+  createdByName     String    @default("")
+  updatedByUserId   String?
+  updatedByName     String    @default("")
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([leadId])
+  @@index([executiveUserId])
+  @@index([executiveName])
+  @@index([followUpDate])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model Meeting {
+  id                    String   @id @default(cuid())
+  meetingCode           String   @unique
+  title                 String
+  leadId                String?
+  lead                  Lead?    @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  institutionId         String?
+  institutionName       String   @default("")
+  contactPerson         String   @default("")
+  contactPhone          String   @default("")
+  meetingType           String   @default("Discovery")
+  meetingDate           String
+  startTime             String   @default("")
+  endTime               String   @default("")
+  mode                  String   @default("Online") // Online | In-person | Other
+  location              String   @default("")
+  meetLink              String   @default("")
+  ownerUserId           String?
+  ownerName             String   @default("")
+  participantsJson      String   @default("[]")
+  agenda                String   @default("")
+  remarks               String   @default("")
+  status                String   @default("Planned") // Planned | Confirmed | Completed | Cancelled | Rescheduled | Missed
+  outcome               String   @default("")
+  outcomeOverrideReason String   @default("")
+  nextAction            String   @default("")
+  nextFollowUpDate      String   @default("")
+  productId             String?
+  productName           String   @default("")
+  rescheduledFromId     String?
+  createdByUserId       String?
+  createdByName         String   @default("")
+  updatedByUserId       String?
+  updatedByName         String   @default("")
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  @@index([leadId])
+  @@index([ownerUserId])
+  @@index([ownerName])
+  @@index([meetingDate])
+  @@index([status])
+  @@index([productId])
+  @@index([createdAt])
+}
+
+model Visit {
+  id                    String   @id @default(cuid())
+  visitCode             String   @unique
+  title                 String
+  leadId                String?
+  lead                  Lead?    @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  institutionId         String?
+  institutionName       String   @default("")
+  contactPerson         String   @default("")
+  contactNumber         String   @default("")
+  area                  String   @default("")
+  city                  String   @default("")
+  fullAddress           String   @default("")
+  visitReason           String   @default("")
+  visitDate             String
+  startTime             String   @default("")
+  endTime               String   @default("")
+  ownerUserId           String?
+  ownerName             String   @default("")
+  peopleMet             String   @default("")
+  remarks               String   @default("")
+  status                String   @default("Planned") // Planned | Confirmed | Completed | Cancelled | Rescheduled | Missed
+  outcome               String   @default("")
+  outcomeOverrideReason String   @default("")
+  nextAction            String   @default("")
+  nextFollowUpDate      String   @default("")
+  supportingNotes       String   @default("")
+  productId             String?
+  productName           String   @default("")
+  rescheduledFromId     String?
+  createdByUserId       String?
+  createdByName         String   @default("")
+  updatedByUserId       String?
+  updatedByName         String   @default("")
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  @@index([leadId])
+  @@index([ownerUserId])
+  @@index([ownerName])
+  @@index([visitDate])
+  @@index([status])
+  @@index([productId])
+  @@index([createdAt])
+}

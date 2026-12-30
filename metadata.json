@@ -1,0 +1,6 @@
+{
+  "name": "IAE Lead Desk",
+  "description": "Enterprise CRM lead desk for tracking enquiries, follow-ups, sales funnels, team performance, and reports.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
